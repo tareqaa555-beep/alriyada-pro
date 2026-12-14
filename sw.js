@@ -1,6 +1,6 @@
 'use strict';
 /* Smart School — Offline-first PWA service worker */
-var VERSION = 'alriyada-pro-2.3.9';
+var VERSION = 'alriyada-pro-2.3.10-fix1';
 var SHELL_CACHE = VERSION + '-shell';
 var RUNTIME_CACHE = VERSION + '-runtime';
 var CORE = [
@@ -67,6 +67,18 @@ self.addEventListener('fetch', function (event) {
   if (request.method !== 'GET') return;
 
   if (request.mode === 'navigate') {
+    var navPath = '';
+    try { navPath = new URL(request.url).pathname; } catch (e) {}
+    var navLast = navPath.split('/').pop();
+    var isAppShell = !navLast || navLast === 'index.html' || navLast === 'alriyada.html' || navLast === 'index.htm';
+    if (!isAppShell) {
+      /* download.html/offline.html etc: network-first, never serve the app shell */
+      event.respondWith(fetch(request).then(function (r) {
+        if (r && r.ok) { var c = r.clone(); caches.open(SHELL_CACHE).then(function (cache) { cache.put(request, c); }); }
+        return r;
+      }).catch(function () { return caches.match('./offline.html'); }));
+      return;
+    }
     event.respondWith(
       cacheFirst(new Request('./index.html')).then(function (cached) {
         if (cached) {
@@ -113,8 +125,8 @@ self.addEventListener('sync', function (event) {
 /* ===== Smart School — Web Push ===== */
 self.addEventListener('push', function (event) {
   var data = {};
-  try { data = event.data ? event.data.json() : {}; } catch (e) { data = { title: 'Smart School', body: (event.data && event.data.text()) || '' }; }
-  var title = data.title || 'Smart School';
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = { title: 'رياض ومدارس الريادة الأهلية', body: (event.data && event.data.text()) || '' }; }
+  var title = data.title || 'رياض ومدارس الريادة الأهلية';
   var options = {
     body: data.body || '',
     icon: data.icon || './icon-192.png',
